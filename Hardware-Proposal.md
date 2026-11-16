@@ -38,4 +38,4 @@ cons:
 [5] https://www.robo90.com/arama?q=pi+pico+2 * no stock at the moment (nov 16)  
 [6] https://www.robolinkmarket.com/raspberry-pi-pico-2-w-header-baglantili * no stock at the moment (nov 16)   
 
-raspberry pico images from https://www.raspberrypi.com/documentation/ licenced under CC BY-SA
+raspberry pi images from [raspberry pi documentation](https://www.raspberrypi.com/documentation/), licenced under CC BY-SA
