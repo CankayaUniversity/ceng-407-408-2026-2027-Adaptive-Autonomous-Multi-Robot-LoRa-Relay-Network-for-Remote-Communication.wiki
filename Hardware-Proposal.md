@@ -8,7 +8,8 @@ pros:
 - multiple vendors more alternatives  
 cons:  
 - low compute power  
-- rp2050 is not the best at power efficency  
+- RV32IMAC architechture, there may be less library support, but i love riscv architechture :(
+![nodemcu board with an ESP32-C3-32S](https://upload.wikimedia.org/wikipedia/commons/9/9c/ESP32-C3_RISC-V_NodeMCU_board.jpg)
 ### raspberry pi pico w  
 more power more library support from raspberry [3][4]  
 pros:   
@@ -38,4 +39,5 @@ cons:
 [5] https://www.robo90.com/arama?q=pi+pico+2 * no stock at the moment (nov 16)  
 [6] https://www.robolinkmarket.com/raspberry-pi-pico-2-w-header-baglantili * no stock at the moment (nov 16)   
 
-raspberry pi images from [raspberry pi documentation](https://www.raspberrypi.com/documentation/), licenced under CC BY-SA
+raspberry pi images from [raspberry pi documentation](https://www.raspberrypi.com/documentation/), licenced under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+Nodemcu ESP32 images from [Popolon from Wikimedia](https://commons.wikimedia.org/wiki/User:Popolon), licenced under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
