@@ -1,0 +1,38 @@
+### Hardware that can be used for this project  
+  
+## The Brain: Microcontroller  
+# esp32  
+small versatile microcontroller that has enough power to forward packets, host a small web interface, and connect various components together[1][2]  
+pros:  
+- can be found very cheap  
+- multiple vendors more alternatives  
+cons:  
+- low compute power  
+- rp2050 is not the best at power efficency  
+# raspberry pi pico w  
+more power more library support from raspberry [3][4]  
+pros:   
+- more memory than esp32  
+- library support   
+- very standard  
+cons:
+- bit more expensive  
+- limited stock (previous generation)  
+- rp2050 is still not the best at power efficency  
+# raspberry pi pico2 w  
+newer and more powerful version of the pico, has secure boot, secure OTP and a better candidate if traffic will be encrypted [5][6]  
+- most powerful option that is listed here  
+- has secure processing capability  
+cons:
+- bit more expensive  
+
+## Long range communication: LoRA modules
+
+## References
+
+[1] https://www.robo90.com/arama?q=esp32 * cheapest options  
+[2] https://www.robolinkmarket.com/arama?q=esp32  
+[3] https://www.robo90.com/arama?q=pi+pico * no stock at the moment (nov 16)  
+[4] https://www.robolinkmarket.com/raspberry-pi-pico-w  
+[5] https://www.robo90.com/arama?q=pi+pico+2 * no stock at the moment (nov 16)  
+[6] https://www.robolinkmarket.com/raspberry-pi-pico-2-w-header-baglantili * no stock at the moment (nov 16)   
