@@ -19,13 +19,14 @@ cons:
 - bit more expensive  
 - limited stock (previous generation)  
 - rp2050 is still not the best at power efficency  
+![raspberry pico (gen 1) diffrent configurations](https://www.raspberrypi.com/documentation/microcontrollers/images/pico-1s.png?hash=8881db65b212b342000997d49ec1eb15)
 ###  raspberry pi pico2 w  
 newer and more powerful version of the pico, has secure boot, secure OTP and a better candidate if traffic will be encrypted [5][6]  
 - most powerful option that is listed here  
 - has secure processing capability  
 cons:
 - bit more expensive  
-
+![raspberry pico2 diffrent configurations](https://www.raspberrypi.com/documentation/microcontrollers/images/pico-2s.png?hash=098bee345afa9567829f2fae3cb0d770)
 ## Long range communication: LoRA modules
 
 ## References
@@ -36,3 +37,5 @@ cons:
 [4] https://www.robolinkmarket.com/raspberry-pi-pico-w  
 [5] https://www.robo90.com/arama?q=pi+pico+2 * no stock at the moment (nov 16)  
 [6] https://www.robolinkmarket.com/raspberry-pi-pico-2-w-header-baglantili * no stock at the moment (nov 16)   
+
+raspberry pico images from https://www.raspberrypi.com/documentation/ licenced under CC BY-SA
