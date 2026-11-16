@@ -8,17 +8,17 @@
 
 ## Abstract
 
-Reliable communication is hard to establish in remote, disaster-stricken or infrastructure-less areas where there is no cellular coverage. LoRa radio offers long range at very low power, but its links degrade sharply with non-line-of-sight (NLOS) obstacles, terrain and distance. This project uses three low-cost autonomous ground robots ("relay cars") that carry LoRa transceivers, monitor link quality (RSSI and SNR) and reposition themselves to keep a multi-hop LoRa mesh connected between two remote clients. This review covers LoRa physical-layer fundamentals and Turkish regulatory limits, multi-hop LoRa mesh networking with Meshtastic, RF propagation and site-planning models, graph-theoretic connectivity maintenance for mobile robots, related robot-plus-LoRa systems, and the hardware/software building blocks for a 3-car prototype. We conclude that existing work studies either LoRa meshes with static nodes or robot relay positioning without LoRa-specific constraints. An RSSI/SNR-driven repositioning loop on a LoRa mesh is the gap this project targets.
+Reliable communication is hard to establish in remote, disaster-stricken or infrastructure-less areas where there is no cellular coverage. LoRa radio offers long range at very low power, but its links degrade sharply with non-line-of-sight (NLOS) obstacles, terrain and distance. This project uses three low-cost autonomous ground robots ("relay cars") that carry LoRa transceivers, monitor link quality (RSSI and SNR) and reposition themselves to keep a multi-hop LoRa mesh connected between two remote clients. This review covers LoRa physical-layer fundamentals and Turkey’s regulatory limits, multi-hop LoRa mesh networking with Meshtastic, RF propagation and site-planning models, graph-theoretic connectivity maintenance for mobile robots, related robot-plus-LoRa systems, and the hardware/software building blocks for a 3-car prototype. We conclude that existing work studies either LoRa meshes with static nodes or robot relay positioning without LoRa-specific constraints. An RSSI/SNR-driven repositioning loop on a LoRa mesh is the gap this project targets.
 
 ---
 
 ## 1\. Introduction
 
-Modern field operations, from wilderness search and rescue (SAR) to post-disaster recovery and subterranean exploration, often take place where there is no cellular coverage or fixed network infrastructure. A static wireless sensor network is often impractical in these settings because clients move unpredictably and terrain geometry is complex. Combining mobile robotics with low-power wide-area network (LPWAN) technology offers a resilient alternative: an **Adaptive Autonomous Multi-Robot LoRa Relay Network**.
+Modern field operations, from wilderness search and rescue (SAR) to post-disaster recovery and subterranean exploration, often take place where there is no cellular coverage or fixed network infrastructure. A static wireless sensor network is often impractical in these settings because clients move unpredictably and terrain geometry is complex. Combining mobile robotics with low-power wide-area network (LPWAN) technology offers a resilient alternative: **Adaptive Autonomous Multi-Robot LoRa Relay Network**.
 
 The system deploys autonomous ground vehicles equipped with LoRa transceivers. Each vehicle monitors link quality, measured as the Received Signal Strength Indicator (RSSI) and the Signal-to-Noise Ratio (SNR), and adjusts its position to bridge communication gaps between stationary or mobile client nodes. In our prototype, the clients are two phones that exchange text messages through the relay cars.
 
-The review draws on four domains: (1) multi-hop and mesh LoRa networks \[1\]–\[5\]; (2) robotic connectivity maintenance with algebraic graph theory \[6\]–\[13\]; (3) terrain-aware RF propagation and site planning \[14\]–\[18\]; and (4) lightweight telemetry middleware (MQTT) \[19\].
+The review draws on four domains: (1) multi-hop and mesh LoRa networks \[1\]–\[5\]; (2) robotic connectivity maintenance; (3) terrain-aware RF propagation and site planning \[14\]–\[18\]; and (4) lightweight telemetry middleware (MQTT) \[19\].
 
 **Research questions.** This review addresses the following questions:
 
@@ -35,7 +35,22 @@ The review draws on four domains: (1) multi-hop and mesh LoRa networks \[1\]–\
 
 **Link metrics: RSSI and SNR.** RSSI (in dBm) is the received signal power, and SNR (in dB) is the ratio of signal to noise floor. Because of its spread-spectrum processing gain, LoRa can demodulate below the noise floor, down to about −7.5 dB SNR at SF7 and −20 dB at SF12. SNR is therefore a direct measure of the remaining *link margin* for a given SF. We use RSSI and SNR as the feedback signal for repositioning for three reasons. They are reported for free with every received packet by SX126x/SX127x transceivers and by Meshtastic. They need no extra sensors or infrastructure. And they reflect the actual channel, including obstacles and terrain, rather than an idealised distance-based model \[14\], \[16\].
 
-**Regulatory limits in Türkiye.** Licence-exempt LoRa operation in Türkiye falls under BTK's *Regulation on Radio Equipment and Systems Exempt from Frequency Allocation* (*Frekans Tahsisinden Muaf Telsiz Cihaz ve Sistemleri Hakkında Yönetmelik*, 2018). That regulation replaced the 2012 Short Range Device (KET) regulation, and the technical limits are set out in BTK's technical criteria tables \[20\]. For general-purpose short-range devices in the **863–870 MHz** band, the limit is **25 mW e.r.p.** with a **≤0.1 % duty cycle**, which may be raised to **1 %** if operation is restricted to 865–868 MHz \[20\]. The **433.05–434.79 MHz** band is harmonised under CEPT ERC/REC 70-03 at **10 mW e.r.p.** with a **≤10 % duty cycle** \[21\]. Duty cycle is defined as the fraction of an observation window (by default one hour) during which the transmitter is active \[20\]. At 1 %, a node may transmit for only 36 s per hour. This severely limits how much robot-coordination traffic can share the channel with client messages.
+**Regulatory limits in Türkiye.** Licence-exempt LoRa operation in Türkiye falls under BTK's *Regulation on Radio Equipment and Systems Exempt from Frequency Allocation* (*Frekans Tahsisinden Muaf Telsiz Cihaz ve Sistemleri Hakkında Yönetmelik*, Resmî Gazete, 27 Nov. 2018, no. 30608), and the technical limits are set out in BTK's Class 1 technical-criteria tables \[20\]. The limits relevant to LoRa are:
+
+| Band | Max. power | Duty cycle / access condition |
+| :---- | :---- | :---- |
+| 433.05–434.79 MHz | 10 mW e.r.p. | ≤10 % duty cycle |
+| 863–870 MHz (general) | 25 mW e.r.p. | ≤0.1 % duty cycle or LBT; ≤1 % if restricted to 865–868 MHz |
+| 868–868.6 MHz | 25 mW e.r.p. | ≤1 % duty cycle or LBT+AFA |
+| 868.7–869.2 MHz | 25 mW e.r.p. | ≤0.1 % duty cycle or LBT+AFA |
+| 869.4–869.65 MHz | 500 mW e.r.p. | ≤10 % duty cycle or LBT+AFA |
+| 869.7–870 MHz | 25 mW e.r.p. | ≤1 % duty cycle or LBT+AFA |
+
+&nbsp;
+
+LBT is listen-before-talk and AFA is adaptive frequency agility. Duty cycle is the percentage of a one-hour observation window (unless stated otherwise) during which a single transmitter is active \[20\]. At 0.1 %, 1 % and 10 %, a node may transmit for 3.6 s, 36 s and 360 s per hour, respectively. In most of the 863–870 MHz range this severely limits how much robot-coordination traffic can share the channel with client messages. The 869.4–869.65 MHz sub-band, which contains Meshtastic's `EU_868` default frequency (869.525 MHz), is far less restrictive \[20\]. The same 433 MHz limits appear in the European recommendation ERC/REC 70-03 \[21\].
+
+&nbsp;
 
 **Low throughput.** LoRa data rates range from about 0.3 kbps to roughly 27 kbps \[1\], and payloads are typically below 255 bytes. LoRa is therefore well suited to telemetry and short text, but not to real-time control traffic. Caniago et al. make this point explicitly: LoRa excels at long range but is unsuitable for real-time multi-robot coordination because of its very low throughput, which is why they chose ESP-NOW for their indoor swarm \[22\]. Our design follows the same reasoning. LoRa carries client messages and low-rate link-state beacons, and each car's motion control runs **locally** on board instead of being commanded over the radio.
 
@@ -61,56 +76,69 @@ The review draws on four domains: (1) multi-hop and mesh LoRa networks \[1\]–\
 
 ## 4\. RF Propagation and Site Planning
 
-**Path loss models.** Azevedo and Mendonça classify the propagation models used for LoRa into **empirical** (log-distance, Okumura–Hata, COST-231), **site-specific/deterministic** (ray tracing, terrain-based) and **theoretical** (free-space, two-ray) models. The log-distance model is the usual starting point \[14\]:
+*This section explains, without going into electromagnetic theory, why a LoRa link gets weaker and what that means for where a relay car should stand.*
+
+***Signals get weaker with distance, and faster when there are obstacles.** A radio signal loses strength as it travels; this loss is called path loss. The most common way to estimate it is the **log-distance model** \[14\]. In plain terms it says:*
 
 ```
-PL(d) = PL(d₀) + 10 · n · log₁₀(d / d₀) + X_σ
+signal loss  ≈  fixed loss at 1 m  +  10 · n · log₁₀(distance)  +  random variation
 ```
 
-where n is the path-loss exponent (n \= 2 in free space, typically 2.7–4 in built-up or vegetated areas) and X\_σ is zero-mean Gaussian shadowing.
+*The only number that really matters for us is **n**, the path-loss exponent, which describes how "hostile" the environment is:*
 
-**Measurement studies.** Linka et al. ran an extensive measurement campaign in a semi-urban area in Germany and evaluated the Longley-Rice Irregular Terrain Model (ITM), which uses real elevation data. They showed that terrain data improves path-loss prediction \[15\]. Rademacher et al. carried out a large-scale urban study using sensors mounted on garbage trucks, covering about 200 km² over 230 days with more than 112,000 samples. They found that the log-distance model and other empirical models give reasonable estimates, and they published new log-distance coefficients for urban LoRa \[16\].
+| *Environment* | *Typical n* | *What it means* |
+| :---- | :---- | :---- |
+| *Open field, clear line of sight* | *≈ 2* | *Doubling the distance costs about 6 dB* |
+| *Buildings, trees, uneven ground* | *≈ 2.7 – 4* | *The same doubling costs up to about 12 dB* |
 
-**Meshtastic Site Planner.** The Meshtastic Site Planner applies ITM/Longley-Rice together with SPLAT\! and SRTM digital elevation data to predict coverage over real terrain \[17\]. It is useful for estimating, before deployment, where relay positions are likely to have good coverage.
+*So obstacles do not just add a fixed penalty — they make every extra metre more expensive. The "random variation" term means that two points at the same distance can still have quite different signal quality.*
 
-**Fresnel zone and antenna height.** Free line-of-sight is not enough on its own. Obstacles that intrude into the **first Fresnel zone** cause diffraction loss and phase-cancelling reflections. The radius at a point at distances d₁ and d₂ from the two ends of a link is \[18\]:
+***What measurement studies tell us.** Two field studies are especially relevant:*
 
-```
-F₁ = √( λ · d₁ · d₂ / (d₁ + d₂) )
-```
+* *Linka et al. measured LoRa links in a semi-urban area in Germany and found that predictions improve when the model also uses **terrain (elevation) data** — hills and valleys matter \[15\].*  
+* *Rademacher et al. mounted LoRa sensors on garbage trucks and collected more than 112,000 measurements over 230 days in a city. They found that the simple log-distance model works reasonably well in practice and published updated values of n for urban areas \[16\]. We can reuse these values in our simulator (Section 7.6).*
 
-At 868 MHz (λ ≈ 0.345 m) and the midpoint of a 1 km link, F₁ ≈ 9.3 m. The usual design rule is to keep at least 60 % of this radius clear (≈5.6 m). A car-mounted antenna 20–30 cm above the ground is therefore always deeply inside the Fresnel zone, and ground reflection and near-ground losses dominate. This is why low-mounted LoRa nodes reach much shorter ranges than elevated ones.
+*Azevedo and Mendonça review the many other propagation models in use for LoRa, from simple formulas to detailed terrain-based tools \[14\]; for a computer-engineering project, the log-distance model is accurate enough and easy to implement.*
 
-**Why this matters for us.** NLOS obstacles, terrain elevation and low antenna height are exactly what the relay cars must compensate for. A car cannot raise its antenna by metres, but it *can* move to a point with better Fresnel clearance, such as a small rise, a clearing or a corner with line of sight to both neighbours. It can also shorten the link it is responsible for, which reduces path loss by 10 · n · log₁₀(d). Propagation models tell us *where* such points are likely to be. Online RSSI/SNR measurements tell the car whether it has actually found one.
+***Planning tools.** The **Meshtastic Site Planner** \[17\] does this calculation for us on a real map: it uses elevation data and a terrain-aware model (Longley-Rice / ITM) to colour the areas a node can probably reach. We can use it to guess good relay spots before going to the field.*
+
+***Why antenna height matters (the Fresnel zone).** A radio signal does not need only a clear straight line between the two antennas; it also needs a clear, oval-shaped region around that line, called the Fresnel zone \[18\]. If the ground or obstacles enter this region, the signal weakens even when the antennas can "see" each other. For a 1 km link at 868 MHz, the radius of this region is about 9 m at the middle of the link, and at least 60 % of that radius (≈5.5 m) should be kept clear. An antenna only 20–30 cm above the ground cannot meet this, so the ground itself blocks part of the signal. This is one of the main reasons why low, car-mounted LoRa nodes reach shorter distances than nodes on a roof or a hill.&nbsp;*
+
+***What this means for our robots.** The relay cars cannot raise their antennas by several metres, but they can do two things that the literature shows to be effective:*
+
+1. ***Shorten the link** they are responsible for — because loss grows with the logarithm of distance, moving closer to a weak neighbour gives a measurable improvement.*  
+2. ***Move to a better spot** — a small rise, an open clearing, or a corner with line of sight to both neighbours.*
+
+*Propagation models and the Site Planner tell us where good spots are likely to be; the RSSI/SNR values measured on every received packet tell the car whether it has actually found one. Our repositioning rule in Section 5 is built on this second, measurement-based approach.*
 
 ---
 
 ## 5\. Mobile Relays and Connectivity Maintenance
 
-**Graph model.** Following Mehta and Arrichiello \[6\] and Zavlanos et al. \[7\], the robots and clients form an undirected, dynamic graph G \= (V, E). Vertices are nodes at positions pᵢ ∈ ℝ², and edges are usable LoRa links with weights aᵢⱼ derived from distance or signal quality. With the weighted adjacency matrix A and degree matrix D \= diag(dᵢ), the graph Laplacian is L \= D − A. Its eigenvalues satisfy 0 \= λ₁ ≤ λ₂ ≤ … ≤ λ\_N. The second-smallest eigenvalue λ₂ is the **algebraic connectivity** (Fiedler value) \[11\]. The graph is connected, meaning a multi-hop path exists between every pair of nodes, **if and only if λ₂ \> 0**. A larger λ₂ means a more robust network \[7\], \[8\].
+**Graph model.** Following Mehta and Arrichiello \[6\] and Zavlanos et al. \[7\], we model the robots and clients as an undirected graph that changes over time. Each node (car or phone) is a vertex. Each usable LoRa link is an edge, and its weight reflects the quality of that link: it is high for a strong link and falls toward zero as the link weakens. A standard tool for analysing such a graph is its Laplacian matrix, built from how strongly each node is connected to its neighbours. The second-smallest eigenvalue of this matrix, λ₂, is called the **algebraic connectivity** or Fiedler value \[11\]. It summarises the connectivity of the whole network in one number. The graph is connected, meaning a multi-hop path exists between every pair of nodes, **if and only if λ₂ \> 0**. A larger λ₂ means a more robust network that is harder to split into separate parts \[7\], \[8\].
 
-**Gradient-based control.** Mehta and Arrichiello show that each robot can move along the gradient of λ₂ with respect to its own position \[6\]:
+**Gradient-based control.** Mehta and Arrichiello show that each robot can compute how λ₂ would change if it moved slightly in any direction, and then move in the direction that increases λ₂ most \[6\]. In practice this pulls robots toward the weakest links in the network, which are the links whose loss would split the graph. Strengthening them first prevents the network from partitioning. Connectivity maintenance can also be combined with other goals, such as obstacle avoidance or reaching a mission target, through behavioural control or artificial potential fields \[6\].
 
-```
-uᵢ = ∂λ₂/∂pᵢ = Σ_{j ∈ Nᵢ} (∂aᵢⱼ/∂pᵢ) · (v₂,ᵢ − v₂,ⱼ)²
-```
+**Local vs. global, centralised vs. distributed.** Local methods require every existing link to stay alive. They are simple, but they are overly restrictive because they forbid link changes that would not actually disconnect the network. Global methods only require that the network as a whole stays connected (λ₂ \> 0), so individual links may break as long as an alternative path exists \[7\], \[12\]. Zavlanos et al. survey both centralised and distributed algorithms for maintaining and increasing connectivity \[7\]. Schuresko and Cortés derive motion rules that each robot can follow using only local information while still preserving the connectivity of the whole network \[9\]. Choi, Lee and Oh show that connectivity can be improved by keeping weighted distances between agents small, which avoids expensive optimisation \[10\].
 
-Here v₂ is the Fiedler eigenvector. Ascending this gradient strengthens the weakest links and prevents partitioning. Connectivity maintenance can be combined with obstacle avoidance and mission tracking through null-space behavioural control or artificial potential fields \[6\].
+**Relay positioning with communication-quality prediction.** Kim, Ladosz and Oh study where relay nodes should be placed in a network of moving nodes. They predict how good communication will be at candidate positions and choose positions using network-level quality metrics, in an indoor multi-agent setting \[13\].
 
-**Local vs. global, centralised vs. distributed.** *Local* methods keep every existing edge alive, which is simple but overly restrictive. *Global* methods only require λ₂ \> 0, so individual links may break \[7\], \[12\]. Zavlanos et al. survey centralised and distributed algorithms for maintaining and increasing connectivity, ranging from convex optimisation to subgradient methods \[7\]. Schuresko and Cortés derive distributed motion constraints that preserve algebraic connectivity \[9\]. Choi, Lee and Oh show that λ₂ can be maximised by minimising a weighted sum of inter-agent distances, which avoids expensive semidefinite optimisation \[10\].
+**Recovery after failure.** Maintaining connectivity is not always possible. Links can drop temporarily, or the robots may start out disconnected. Wang et al. propose a distributed framework that keeps robots connected during motion planning and also brings them back together when connectivity has been lost. They validate it on small quadrotors \[12\]. Varadharajan, Adams and Beltrame study how a robot swarm can stay connected even when individual robots fail \[23\].
 
-**Relay positioning with communication-quality prediction.** Kim, Ladosz and Oh address optimal relay positioning in mobile multi-node networks. They predict communication quality and evaluate positions with network-level metrics, in an indoor multi-agent setting \[13\].
+**Our simplification.** The methods above are designed for large teams in which no single robot can see the whole graph. With only three cars and two clients (five nodes), our topology is a chain: Client A → Car 1 → Car 2 → Car 3 → Client B. In a chain, every link is a bridge, so losing any single link splits the network. Keeping the network connected is therefore the same as keeping every link alive. We can check this directly by testing whether each link’s SNR margin stays above the demodulation threshold for the current spreading factor, without computing λ₂. We use the following RSSI/SNR-threshold rule as our baseline:
 
-**Recovery after failure.** Wang et al. propose a distributed MPC–CLF–CBF framework that maintains connectivity with control barrier functions. It uses control Lyapunov functions to *recover* connectivity from initially disconnected configurations or temporary losses, validated on Crazyflie quadrotors \[12\]. Varadharajan, Adams and Beltrame study failure-tolerant connectivity maintenance for robot swarms, so that the network survives the loss of individual robots \[23\].
+* Each car tracks a filtered (moving-average) RSSI/SNR to its upstream and downstream neighbours.  
+* If a link’s SNR falls below a margin threshold (e.g. 5 dB above the SF demodulation floor), the car on that link moves toward the weaker neighbour.  
+* If both links are healthy, the car holds its position to save energy.  
+* Moves are short and followed by re-measurement, because of small-scale fading (Section 9).
 
-**Our simplification.** The full methods above are designed for large teams in which no single robot can see the whole graph. With only **three cars and two clients (N \= 5\)**, the topology is effectively a chain (Client A → Car 1 → Car 2 → Car 3 → Client B) or a small mesh. Connectivity can be checked directly by testing whether every link's SNR margin is above the demodulation threshold for the current SF, without computing eigenvectors. We therefore use an **RSSI/SNR-threshold-driven repositioning rule** as our baseline:
+This rule is a defensible baseline for three reasons:
 
-1. Each car tracks a filtered (moving-average) RSSI/SNR to its upstream and downstream neighbours.  
-2. If a link's SNR falls below a margin threshold (e.g. 5 dB above the SF demodulation floor), the car on that link moves toward the weaker neighbour.  
-3. If both links are healthy, the car holds its position to save energy.  
-4. Moves are short and followed by re-measurement, because of small-scale fading (Section 9).
+* **It is a known approach.** In a chain, keeping every link alive is equivalent to keeping the network connected, so the rule is a special case of local connectivity maintenance \[7\].  
+* **It measures the real channel.** Measured SNR already includes obstacle and terrain effects that a distance-based model ignores \[15\], \[16\].  
+* **It adds no coordination traffic.** It uses only the beacons and position reports that Meshtastic already sends, so the scarce LoRa channel is left for client messages (Section 2).
 
-This rule is a defensible baseline for three reasons. For small N, keeping every edge alive is equivalent to λ₂ \> 0, so it is a special case of local connectivity maintenance \[7\]. Measured SNR includes obstacle and terrain effects that a disk or distance model ignores \[15\], \[16\]. And it needs no exchange of positions or eigenvectors over the scarce LoRa channel (Section 2). The λ₂ gradient method \[6\] remains the natural extension if the fleet grows.
+If the fleet grows, the λ₂-based gradient method \[6\] is the natural extension. In this project, we compute λ₂ offline from the logged link data as an evaluation metric (Section 9).
 
 ---
 
@@ -118,15 +146,17 @@ This rule is a defensible baseline for three reasons. For small N, keeping every
 
 | Work | Platform | Radio / protocol | Positioning method | Evaluation | Limitation |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Iakovlev & Saveliev, Telfor J. 2020 \[24\] | Agricultural mobile robotic platforms \+ UAV swarm carrying radio modules | LoRa mesh | Localisation from signal-level analysis over a mesh of UAV-borne radio modules | Position error ≈8–17 m; average platform position deflection ≈16–57 m | Uses the mesh for *navigation/localisation*, not to relay client traffic; accuracy at tens-of-metres level |
-| Naderi Soorki et al., arXiv 2306.02911 \[25\] | UAV as flying LoRa gateway | LoRa | RSSI-based, deep meta-RL trajectory control (POMDP) | Number of SAR time slots (141 → 50 with meta-RL vs. deep RL); trajectory deviation from optimum (619 m vs. 1930 m) | Aerial, single gateway; needs heavy learning and training data; not a multi-hop ground relay chain |
-| Caniago et al. \[22\] | Small swarm robots, indoor | ESP-NOW mesh | Formation control | PDR, latency, RSSI, formation stability for 3/5/7 robots | Short range, indoor only; LoRa explicitly rejected for real-time coordination |
-| Kim, Ladosz & Oh, RAS 2020 \[13\] | Multi-agent (indoor) | Generic radio model | Optimal relay positioning with communication-quality prediction | Network communication-quality metrics | Not LoRa-specific; ignores duty cycle, SF and low throughput |
-| Wang et al., arXiv 2510.03504 \[12\] | Quadrotors (Crazyflie) | Generic (proximity-based) | MPC–CLF–CBF, connectivity maintenance and recovery | Success rate, makespan, recovery in simulation \+ 4-drone experiment | Distance-based link model; not LoRa; aerial platform |
-| Meshtastic ground-robot deployments (e.g. RoboFlock) | Ground robot | Meshtastic | GPS waypoints | Field use | Robot is a mesh *user*; no autonomous relay repositioning |
+| Iakovlev & Saveliev, Telfor J. 2020 \[24\] | Agricultural mobile robotic platforms \+ up to 20 Ryze Tello UAVs carrying ESP32 LoRa modules | LoRa mesh | Localisation from received signal strength over a mesh of UAV-borne radio modules | Localisation error ≈8–17 m (3–12 UAVs); average platform position deflection ≈16–57 m | Uses the mesh for *navigation/localisation*, not to relay client traffic; localisation error ≈8–17 m |
+| Naderi Soorki et al., arXiv 2306.02911 \[25\] | UAV as flying LoRa gateway | LoRa | Deep meta-RL trajectory control using RSSI/SNR feedback | SAR time slots (141 → 50, deep RL vs. meta-RL); average distance between UAV trajectories under the two policies (619 m vs. 1930 m) | Aerial, single gateway; needs heavy learning and training data; not a multi-hop ground relay chain |
+| Caniago et al., JESA 2026 \[22\] | Custom ESP32 differential-drive robots, indoor lab (≈10 × 12 m) | ESP-NOW mesh | Formation control | PDR 92.4–99.2 %, single-hop latency 12.6–36.8 ms, RSSI, formation stability (FSI) for 3/5/7 robots | Short range (≈8–10 m), indoor only; argues LoRa is unsuitable for real-time coordination (no direct comparison) |
+| Kim, Ladosz & Oh, RAS 2020 \[13\] | Multi-agent (indoor) | Generic, not LoRa-specific | Optimal relay positioning with communication-quality prediction | Network communication-quality metrics (WCC, GMC, mGMC) | Indoor setting; no LoRa-specific constraints (duty cycle, SF, low throughput) |
+| Wang et al., arXiv 2510.03504 \[12\] | Crazyflie nano-quadrotors | Generic proximity model (R \= 40 m) | Real-time MPC–CLF–CBF planner for connectivity maintenance and recovery | Success rate, makespan, % time connected; simulation (4–12 robots) \+ experiments with 8 Crazyflies | Distance-based link model; not LoRa; aerial platform; centralised computation in the experiments |
+| Meshtastic ground-robot deployments (e.g. RoboFlock) | Ground robot | Meshtastic | GPS waypoints | Project documentation only (no evaluation reviewed) | Robot is a mesh *user*; no autonomous relay repositioning |
 | **Ours** | **3 low-cost ground cars \+ 2 phone clients** | **LoRa mesh (Meshtastic)** | **RSSI/SNR-threshold-driven repositioning** | **PDR, RSSI/SNR, latency per hop, range, time to restore connectivity, energy (Section 9\)** | **Small scale; flat-to-moderate terrain** |
 
-**Sibling project.** The *Autonomous Aerial LoRa Relay System with Offline Ground Control* in our organisation tackles the same problem from the air. Aerial relays get height and Fresnel clearance cheaply and can cross obstacles. Ground relays have much longer endurance, lower cost and simpler regulatory and safety constraints, but they are bound by terrain and low antenna height. The two approaches are complementary, which points toward heterogeneous UAV–UGV relay teams (Section 8).
+&nbsp;
+
+**Sibling project.** The *Autonomous Aerial LoRa Relay System with Offline Ground Control* in our organisation tackles the same problem from the air. Aerial relays get height cheaply and can cross obstacles. Ground relays have much longer endurance, lower cost and simpler regulatory and safety constraints, but they are bound by terrain and low antenna height when compared to aerial relays. The two approaches are complementary, which points toward heterogeneous UAV–UGV relay teams.
 
 ---
 
@@ -156,7 +186,7 @@ This rule is a defensible baseline for three reasons. For small N, keeping every
 | Sensitivity | down to ≈−148 dBm | down to ≈−148 dBm |
 | Meshtastic | Preferred on current boards | Supported (legacy boards) |
 
-**Choice: SX1262 at 868 MHz.** The SX1262 draws about half the receive current, which matters because a relay listens almost continuously. It is also the transceiver used on current Meshtastic boards. The **868 MHz** band (Meshtastic `EU_868` region) has a less congested channel and smaller antennas (a quarter-wave whip is ≈8.6 cm, versus ≈17 cm at 433 MHz). 433 MHz offers somewhat better diffraction around obstacles and a looser 10 % duty cycle \[21\], but needs larger antennas. In Türkiye we must stay within the 863–870 MHz limits (25 mW e.r.p.; 0.1 %, or 1 % within 865–868 MHz) \[20\]. Note that Meshtastic's `EU_868` default frequency (869.525 MHz) lies in a sub-band that should be checked against BTK's table, and the transmit power should be capped in firmware. **Antenna:** a vertical, omnidirectional quarter-wave or ½-wave whip, mounted as high on the car as is mechanically safe (on a mast), to reduce Fresnel-zone blockage (Section 4).
+**Choice: SX1262 at 868 MHz.** The SX1262 draws about half the receive current, which matters because a relay listens almost continuously. It is also the transceiver used on current Meshtastic boards. The **868 MHz** band (Meshtastic `EU_868` region) has a less congested channel and smaller antennas (a quarter-wave whip is ≈8.6 cm, versus ≈17 cm at 433 MHz). 433 MHz offers somewhat better diffraction around obstacles and a looser 10 % duty cycle \[21\], but needs larger antennas. In Türkiye we must stay within the 868 MHz limits \[20\]. **Antenna:** a vertical, omnidirectional quarter-wave or ½-wave whip, mounted as high on the car as is mechanically safe (on a mast), to reduce blockage (Section 4).
 
 ### 7.3 Firmware / Protocol
 
@@ -176,7 +206,6 @@ MQTT is a lightweight OASIS-standard publish/subscribe protocol for constrained 
 - **Chassis and drive:** 2WD/4WD DC-gear-motor car chassis; **TB6612FNG** dual H-bridge driver (more efficient than the L298N).  
 - **Positioning:** **u-blox NEO-M8N** GNSS module (≈2–3 m accuracy outdoors) for logging link quality against position and for returning to known good spots.  
 - **Heading/motion:** **BNO055** or MPU-6050 IMU for heading estimation; optional wheel encoders for odometry.  
-- **Obstacle sensing:** **VL53L1X** time-of-flight or HC-SR04 ultrasonic sensors (front and corners) for reactive obstacle avoidance.  
 - **Power:** 2S Li-ion pack with separate regulation for motors and electronics. Propulsion uses far more energy than LoRa transmission, so movement must be minimised.
 
 ### 7.6 Simulation
@@ -189,27 +218,31 @@ Before field tests, we will build a lightweight **Python simulator**. Nodes move
 
 ### 8.1 Gap
 
-The table in Section 6 supports the following claim. Existing work **either** studies LoRa meshes with static or human-carried nodes \[2\]–\[4\], **or** studies robot relay positioning and connectivity maintenance with generic, distance-based radio models that ignore LoRa-specific constraints such as very low throughput, duty-cycle limits and the SF range/airtime trade-off \[6\], \[7\], \[12\], \[13\]. The work closest to ours that uses LoRa uses the mesh for robot *localisation* \[24\], or uses a *single aerial* gateway controlled by deep meta-RL \[25\]. Neither uses a chain of ground relays that reposition themselves to carry client traffic.
+The comparison in Section 6 suggests a distinction in the focus of existing work. Studies of LoRa meshes have primarily considered static or human-carried nodes \[2\]–\[4\], while research on robot relay positioning and connectivity maintenance has generally relied on generic, distance-based radio models. Such models may not fully capture LoRa-specific constraints, including low throughput, duty-cycle limitations, and the trade-off between spreading factor, communication range, and airtime \[6\], \[7\], \[12\], \[13\]. The studies most closely related to our approach also consider different applications of LoRa: one uses a LoRa mesh for robot localisation \[24\], while another employs a single aerial gateway controlled through deep meta-RL \[25\]. Based on the literature reviewed, we have not identified prior work that specifically investigates the use of a chain of repositionable ground relays to carry client traffic over a LoRa mesh.
 
 ### 8.2 Contribution
 
-An **RSSI/SNR-driven repositioning loop for three low-cost ground cars on a Meshtastic LoRa mesh**. The cars make decisions locally from measured link quality, keep coordination traffic off the scarce LoRa channel, and keep two phone clients connected over multiple hops. The system is evaluated with both network and mobility metrics.
+This project contributes:
+
+* **A prototype system:** three low-cost ground cars acting as mobile relays on a Meshtastic LoRa mesh, keeping two phone clients connected over multiple hops.  
+* **A repositioning loop:** an RSSI/SNR-driven rule in which each car decides locally from measured link quality, so no extra coordination traffic is placed on the scarce LoRa channel.  
+* **An evaluation:** experiments that measure both network performance and mobility cost, comparing static and actively repositioned relays (Section 9).
 
 ### 8.3 Scope and Non-goals
 
-The prototype will **not**:
+The prototype will not:
 
-- prove optimality or scalability for large fleets (we use a threshold rule, not a full λ₂ optimiser);  
-- operate on rough or steep terrain (the cars are low-cost on-road/off-road toys);  
-- provide real-time video or high-bandwidth data (LoRa throughput forbids it);  
-- learn policies with RL/MARL (left as future work);  
-- certify regulatory compliance beyond configuring power and duty cycle within BTK limits.
+* prove optimality or scalability for large fleets (we use a threshold rule, not a full λ₂ optimiser);  
+* operate on rough or steep terrain (the cars are low-cost, hobby-grade chassis);  
+* provide real-time video or high-bandwidth data (LoRa throughput forbids it);  
+* learn policies with RL/MARL (left as future work);  
+* certify regulatory compliance beyond configuring power and duty cycle within BTK limits.
 
 ### 8.4 Future directions
 
-- **Joint radio and motion adaptation:** adapt SF/BW/TX power first, and move only when link adaptation is no longer enough.  
-- **Learning-based positioning:** decentralised MARL trained in RF-aware simulators for highly non-linear environments.  
-- **Heterogeneous UAV–UGV relay teams:** ground cars for endurance, with drones briefly lifting an antenna over steep obstructions (see the sibling aerial project).
+- **Joint radio and motion adaptation:** first adjust each node’s transmit power, and the mesh-wide modem preset if needed, and move a car only when radio adaptation is no longer enough. Per-link spreading-factor adaptation would require a custom MAC layer, because Meshtastic requires all nodes on a channel to share the same preset.  
+- **Learning-based positioning:** decentralised multi-agent reinforcement learning (MARL) \[26\], trained in RF-aware simulators, for highly non-linear environments.  
+- **Heterogeneous UAV–UGV relay teams:** ground cars provide endurance, and drones briefly lift an antenna over steep obstructions (see the sibling aerial project).
 
 ---
 
@@ -235,11 +268,20 @@ The prototype will **not**:
 
 This review covered LoRa physical-layer trade-offs and Turkish regulatory limits, multi-hop LoRa meshes and Meshtastic's managed flooding, terrain-aware propagation models and Fresnel-zone effects, graph-theoretic connectivity maintenance for mobile robots, and related robot–LoRa systems. The gap is that LoRa mesh research mostly uses static nodes, while robot relay-positioning research ignores LoRa's low throughput, duty cycle and SF trade-offs. Next semester we will build three ESP32 \+ SX1262 relay cars running Meshtastic and implement the RSSI/SNR-threshold repositioning loop, first in a Python simulator and then in the field. We will evaluate them with PDR, latency per hop, achieved range, time to restore connectivity and energy use.
 
+This review addressed four research questions:
+
+* **RQ1:** LoRa supports long-range communication, but obstacles and low antenna height reduce reliability. Multi-hop relaying extends coverage while increasing latency, airtime and opportunities for packet loss.  
+* **RQ2:** Robots can maintain connectivity by monitoring filtered RSSI/SNR and making short movements that improve weak links while preserving neighbouring connections.  
+* **RQ3:** The proposed prototype uses three ESP32–SX1262 relay cars running Meshtastic, with motor drivers, local motion control and GNSS.  
+* **RQ4:** The reviewed literature leaves a gap in ground robots that autonomously reposition under LoRa-specific constraints. Our project addresses this through a three-car prototype.
+
+&nbsp;
+
 ---
 
 ## References
 
-\[1\] A. W.-L. Wong and S. L. Goh, "Multi-Hop and Mesh for LoRa Networks: Recent Advancements, Issues, and Recommended Applications," *ACM Computing Surveys*, vol. 56, no. 6, pp. 1–37, 2024\. doi: 10.1145/3638241
+\[1\] A. W.-L. Wong, S. L. Goh, M. K. Hasan, and S. Fattah, "Multi-Hop and Mesh for LoRa Networks: Recent Advancements, Issues, and Recommended Applications," ACM Computing Surveys, vol. 56, no. 6, Art. no. 136, pp. 1–43, 2024\. doi: 10.1145/3638241
 
 \[2\] T. G. Durand and M. J. Booysen, "Performance Evaluation of a Mesh-Topology LoRa Network," *Sensors*, vol. 25, no. 5, Art. no. 1602, 2025\. doi: 10.3390/s25051602
 
@@ -261,7 +303,7 @@ This review covered LoRa physical-layer trade-offs and Turkish regulatory limits
 
 \[11\] M. Fiedler, "Algebraic connectivity of graphs," *Czechoslovak Mathematical Journal*, vol. 23, no. 98, pp. 298–305, 1973\.
 
-\[12\] Y. Wang, Y. Qu, T. Wang, L. Pan, and N. Ayanian, "Connectivity Maintenance and Recovery for Multi-Robot Motion Planning" (v1 titled "Distributed Connectivity Maintenance and Recovery for Quadrotor Motion Planning"), arXiv:2510.03504, 2025\. \[Online\]. Available: [https\://arxiv.org/abs/2510.03504](https://arxiv.org/abs/2510.03504)
+\[12\] Y. Wang, L. Pan, Y. Qu, T. Wang, and N. Ayanian, "Connectivity Maintenance and Recovery for Multi-Robot Motion Planning" (v1 titled "Distributed Connectivity Maintenance and Recovery for Quadrotor Motion Planning"), arXiv:2510.03504, 2025\. \[Online\]. Available: [https\://arxiv.org/abs/2510.03504](https://arxiv.org/abs/2510.03504)
 
 \[13\] J. Kim, P. Ladosz, and H. Oh, "Optimal communication relay positioning in mobile multi-node networks," *Robotics and Autonomous Systems*, vol. 129, Art. no. 103517, 2020\. doi: 10.1016/j.robot.2020.103517
 
@@ -271,17 +313,17 @@ This review covered LoRa physical-layer trade-offs and Turkish regulatory limits
 
 \[16\] M. Rademacher, H. Linka, T. Horstmann, and M. Henze, "Path Loss in Urban LoRa Networks: A Large-Scale Measurement Study," in *Proc. IEEE 94th Vehicular Technology Conf. (VTC2021-Fall)*, 2021\. doi: 10.1109/VTC2021-Fall52928.2021.9625531 (preprint: arXiv:2109.07768)
 
-\[17\] Meshtastic Project, "Meshtastic Site Planner." \[Online\]. Available: [https\://meshtastic.org/docs/software/site-planner/](https://meshtastic.org/docs/software/site-planner/) (accessed Nov. 16, 2026).
+\[17\] Meshtastic Project, "Meshtastic Site Planner." \[Online\]. Available: [https\://meshtastic.org/docs/software/site-planner/](https://meshtastic.org/docs/software/site-planner/)
 
 \[18\] T. S. Rappaport, *Wireless Communications: Principles and Practice*, 2nd ed. Upper Saddle River, NJ, USA: Prentice Hall, 2002\.
 
 \[19\] OASIS, "MQTT Version 5.0," OASIS Standard, 2019\. \[Online\]. Available: [https\://mqtt.org/](https://mqtt.org/)
 
-\[20\] Bilgi Teknolojileri ve İletişim Kurumu (BTK), "Frekans Tahsisinden Muaf Telsiz Cihaz ve Sistemleri — Teknik Ölçütler (Kısa Mesafe Erişimli Telsiz Cihazları)." \[Online\]. Available: [https\://www\.btk.gov.tr/uploads/pages/sinif1-teknik-olcut.pdf](https://www.btk.gov.tr/uploads/pages/sinif1-teknik-olcut.pdf) (accessed Nov. 16, 2026).
+\[20\] Bilgi Teknolojileri ve İletişim Kurumu (BTK), "Frekans Tahsisinden Muaf Telsiz Cihaz ve Sistemleri — Teknik Ölçütler (Kısa Mesafe Erişimli Telsiz Cihazları)." \[Online\]. Available: [https\://www\.btk.gov.tr/uploads/pages/sinif1-teknik-olcut.pdf](https://www.btk.gov.tr/uploads/pages/sinif1-teknik-olcut.pdf)
 
 \[21\] CEPT/ECC, "ERC Recommendation 70-03: Relating to the use of Short Range Devices (SRD)," ECO Documentation Database. \[Online\]. Available: [https\://docdb.cept.org/](https://docdb.cept.org/)
 
-\[22\] D. P. Caniago, L. Hernando, R. D. Permatasari, M. A. Bora, et al., "Swarm Robot Communication Using ESP-NOW Mesh Protocol for Multi-Agent Coordination in Indoor Navigation," International Information and Engineering Technology Association (IIETA). \[Online\]. Available: [https\://iieta.org/node/23449](https://iieta.org/node/23449)
+\[22\] D. P. Caniago et al., "Swarm Robot Communication Using ESP-NOW Mesh Protocol for Multi-Agent Coordination in Indoor Navigation," Journal Européen des Systèmes Automatisés (JESA), vol. 59, no. 5, pp. 1263–1274, 2026\. doi: 10.18280/jesa.590507
 
 \[23\] V. S. Varadharajan, B. Adams, and G. Beltrame, "Failure-Tolerant Connectivity Maintenance for Robot Swarms," arXiv:1905.04771, 2019\. \[Online\]. Available: [https\://arxiv.org/abs/1905.04771](https://arxiv.org/abs/1905.04771)
 
@@ -290,3 +332,5 @@ This review covered LoRa physical-layer trade-offs and Turkish regulatory limits
 \[25\] M. Naderi Soorki, H. Aghajari, S. Ahmadinabi, H. Bakhtiari Babadegani, C. Chaccour, and W. Saad, "Catch Me If You Can: Deep Meta-RL for Search-and-Rescue using LoRa UAV Networks," arXiv:2306.02911, 2023\. \[Online\]. Available: [https\://arxiv.org/abs/2306.02911](https://arxiv.org/abs/2306.02911)
 
 \[26\] R. S. Sutton and A. G. Barto, *Reinforcement Learning: An Introduction*, 2nd ed. Cambridge, MA, USA: MIT Press, 2018\.
+
+\[27\] RoboFlock Project, "RoboFlock Documentation." \[Online\]. Available: https\://roboflock-documentation.readthedocs.io/en/latest/&nbsp;
