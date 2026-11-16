@@ -1,7 +1,7 @@
-### Hardware that can be used for this project  
+# Hardware that can be used for this project  
   
 ## The Brain: Microcontroller  
-# esp32  
+### esp32  
 small versatile microcontroller that has enough power to forward packets, host a small web interface, and connect various components together[1][2]  
 pros:  
 - can be found very cheap  
@@ -9,7 +9,7 @@ pros:
 cons:  
 - low compute power  
 - rp2050 is not the best at power efficency  
-# raspberry pi pico w  
+### raspberry pi pico w  
 more power more library support from raspberry [3][4]  
 pros:   
 - more memory than esp32  
@@ -19,7 +19,7 @@ cons:
 - bit more expensive  
 - limited stock (previous generation)  
 - rp2050 is still not the best at power efficency  
-# raspberry pi pico2 w  
+###  raspberry pi pico2 w  
 newer and more powerful version of the pico, has secure boot, secure OTP and a better candidate if traffic will be encrypted [5][6]  
 - most powerful option that is listed here  
 - has secure processing capability  
