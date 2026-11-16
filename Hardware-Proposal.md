@@ -9,7 +9,8 @@ pros:
 cons:  
 - low compute power  
 - RV32IMAC architechture, there may be less library support, but i love riscv architechture :(
-![nodemcu board with an ESP32-C3-32S](<img src="https://upload.wikimedia.org/wikipedia/commons/9/9c/ESP32-C3_RISC-V_NodeMCU_board.jpg" height=250 />)
+<img src="https://upload.wikimedia.org/wikipedia/commons/9/9c/ESP32-C3_RISC-V_NodeMCU_board.jpg" alt="nodemcu board with an ESP32-C3-32S" height=250 />)
+
 ### raspberry pi pico w  
 more power more library support from raspberry [3][4]  
 pros:   
