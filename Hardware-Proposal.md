@@ -62,19 +62,6 @@ The advertised RX figures imply approximately **54% lower receive current** for 
 
 Sensitivity depends on spreading factor, bandwidth and other measurement conditions. The −148 dBm figure is a best-case specification, rather than a value applicable to every modem preset. Likewise, maximum chip TX power is a hardware capability; usable power depends on the operating band and applicable limits.
 
-### Heltec LoRa32 and LILYGO T-Beam
-
-Integrated boards combine the MCU, LoRa radio and supporting circuitry, reducing assembly work compared with separate modules. These are concrete examples of the Heltec and T-Beam families mentioned in the literature review. [5,8]
-
-| Hardware option | Main components | Advantages | Limitations |
-| --- | --- | --- | --- |
-| Heltec LoRa32 V3/V3.1 | ESP32-S3, SX1262 and OLED display | Documented Meshtastic target; integrated radio and display | External GNSS required; peripheral pin allocation needs checking |
-| LILYGO T-Beam S3-Core | ESP32-S3 and SX1262, within the GNSS-equipped T-Beam family | Can combine radio, processing and positioning in one board assembly | Exact kit, GNSS hardware and power arrangement depend on revision |
-| MCU plus discrete SX1262 module | Independently selected controller and radio | Flexible component and connector choices | More wiring; pin mapping, RF-switch/clock configuration and firmware target must be compatible |
-| Existing SX1276-based board | Board-dependent MCU and SX1276 | Can reuse available equipment | Higher radio RX consumption; revision and regional compatibility vary |
-
-An integrated board can run alongside a dedicated motor MCU, or its MCU can also handle robot control through custom firmware. The first arrangement adds hardware but separates motion timing from mesh processing; the second reduces component count but increases software integration work.
-
 ## Antennas
 
 The literature review considers **433 MHz and 868 MHz** hardware. Antennas and radio modules need to match the selected frequency band.
@@ -103,40 +90,8 @@ Motor specifications worth comparing are **rated voltage, stall current, loaded 
 
 ## Motor Drivers
 
-### TB6612FNG
-
-TB6612FNG is a dual H-bridge driver for two brushed DC motors. Toshiba lists **1.2 A average output current** and **3.2 A peak output current** as absolute maximum ratings. These figures are limits, rather than guaranteed operating currents for every breakout board. [9]
-
-**Advantages:** Two motor channels and support for direction control, braking and standby make it suitable for small differential-drive platforms.
-
-**Limitations:** Suitability depends on motor startup/stall demand and board cooling. Connecting two motors to one channel on a 4WD chassis increases the combined current that channel must carry.
-
-### L298N
-
-L298N is another dual H-bridge option mentioned in the review. It can be considered when a module is already available or its electrical characteristics match the motors. Compared with a suitable MOSFET driver, its voltage drop and heat dissipation can reduce efficiency. Motor-terminal voltage and cooling requirements therefore matter alongside the module's advertised current rating. [15]
-
-For either driver, **motor stall current and thermal performance** are more useful selection criteria than unloaded motor current.
 
 ## Positioning and Motion Sensors
-
-### u-blox NEO-M8N GNSS
-
-NEO-M8N provides outdoor position information for associating signal quality with location and returning toward previously successful relay positions. The manufacturer specifies **2.5 m autonomous horizontal accuracy under stated CEP conditions**. This is a statistical specification, rather than a maximum position error. [10]
-
-**Advantages:** Absolute outdoor coordinates and position logs without wheel-odometry accumulation.
-
-**Limitations:** Buildings, vegetation and antenna placement affect reception. Metre-scale accuracy is insufficient by itself for short repositioning steps or obstacle detection. An integrated GNSS-equipped LoRa board can avoid a separate receiver module.
-
-### BNO055 and MPU-6050 IMUs
-
-| Specification | Bosch BNO055 | TDK/InvenSense MPU-6050 |
-| --- | --- | --- |
-| Sensing | 9-axis: accelerometer, gyroscope and magnetometer | 6-axis: accelerometer and gyroscope |
-| Orientation processing | Onboard sensor fusion | Orientation estimation requires suitable processing/software |
-| Possible application | Fused orientation and heading | Relative motion and turn estimation |
-| Main limitation | Magnetic interference and calibration; Bosch marks it as not recommended for new designs | No magnetometer; yaw estimates drift over time |
-
-Sources: Bosch and TDK. [11–13] Both can complement wheel odometry. BNO055's additional magnetometer does not guarantee reliable heading near motors or ferrous chassis parts.
 
 ### Wheel Encoders
 
