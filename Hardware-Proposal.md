@@ -2,6 +2,8 @@
 
 The following hardware options cover processing, LoRa communication, mobility, positioning and power. They extend the components discussed in the *Literature and Technology Review*. Specifications describe individual devices; board revisions, firmware support and operating conditions affect how those capabilities can be used.
 
+Supplier prices and availability comparisons are collected in [cost table.md](<cost table.md>).
+
 ## Microcontrollers
 
 ### ESP32 Family
@@ -90,8 +92,75 @@ Motor specifications worth comparing are **rated voltage, stall current, loaded 
 
 ## Motor Drivers
 
+The following boards are listed by Robo90 or Robolink Market for brushed DC motors.
+
+| Driver | Independently controlled DC motors | Relevant electrical specification | Possible use |
+| --- | --- | --- | --- |
+| L9110 dual board | 2 | Seller specifies 2.5–12 V and up to 0.8 A; operating current needs thermal margin | Low-current motors on a small chassis |
+| DRV8833 | 2 | Listed boards: 3–10 V; TI chip range: 2.7–10.8 V; current capability depends on package and cooling | Compact, low-voltage 2WD drive |
+| TB6612FNG | 2 | Separate logic/motor supplies; 1.2 A average and 3.2 A peak absolute maximum output ratings | Alternative dual-channel driver for small geared motors |
+| BTS7960B module | 1 | Seller specifies 5.5–27 V; marketed as “43 A,” which is not a verified continuous board rating | Larger motors requiring more current |
+| L298N module | 2 | Dual H-bridge; significant output voltage drop and heat at load | Existing hardware or a fallback if restocked |
+
+The L9110 values describe the seller's board specification. DRV8833 and TB6612FNG figures distinguish chip capabilities from the thermal limits of a particular module. Motor **stall/startup current**, rather than unloaded running current, determines whether a driver is suitable. [9,15–18]
+
+### L9110 Dual Motor Driver
+
+**Advantages:** Two motor outputs and a small board make it an option for a lightweight robot with low-current motors.
+
+**Limitations:** Its listed 0.8 A capability leaves limited headroom for motor starts or a blocked wheel. It should not be assumed suitable for two motors connected in parallel on each channel. [16]
+
+### DRV8833
+
+**Advantages:** Two MOSFET H-bridges, PWM control and protection against overcurrent, undervoltage and overheating. The local listings specify 3–10 V operation, which covers a conventional 2S pack's 8.4 V full-charge voltage; the motors must also tolerate the applied voltage. [17,18]
+
+**Limitations:** TI specifies 1.5 A RMS/2 A peak per bridge for the thermally enhanced PWP/RTY packages at the stated conditions, but only 0.5 A RMS for the PW package. Generic “1.5 A” module descriptions do not establish continuous current for the delivered board. [18]
+
+### TB6612FNG
+
+**Advantages:** Two independently controlled motors, PWM speed control, braking and standby. Both shops have relevant product listings, so it remains a practical option from the literature review. [9,19]
+
+**Limitations:** Toshiba's 1.2 A average and 3.2 A peak figures are absolute maximum ratings, rather than guaranteed continuous breakout-board currents. Board cooling, motor demand and the separate logic supply need consideration. [9]
+
+### BTS7960B
+
+**Advantages:** An option for motors whose load exceeds the smaller dual-driver boards. The Robolink listing provides direction control and a heatsink. [20]
+
+**Limitations:** One module controls **one** DC motor, so independent left/right drive requires two modules. The “43 A” title should not be used as a continuous operating-current guarantee. It also occupies more space than the low-current options. [20]
+
+### L298N
+
+L298N remains a possible dual-motor fallback, but the retrieved category listings mark it **sold out at both shops**. Its bridge voltage drop reduces the voltage available to the motors and increases heat, making it less attractive for battery-powered low-voltage drive. [15,21]
 
 ## Positioning and Motion Sensors
+
+### GY-NEO6MV2 / NEO-6M — GPS Option
+
+The **[GY-NEO6MV2 from Robotistan](https://www.robotistan.com/gy-neo6mv2-gps-modulu-ucus-kontrol-sistem-gpsi)** is a GPS receiver board with a **25 × 25 mm ceramic antenna**, RX/TX connections and an approximate **5 m accuracy** claim in the supplier listing. [22]
+
+**Advantages:** A serial connection makes it useful for basic outdoor position logging and associating link quality with approximate location.
+
+**Limitations:** It is an older, GPS-focused receiver rather than a concurrent multi-constellation alternative to NEO-M8N. u-blox lists the NEO-6 generation as an older/EOL family. Metre-scale position information does not resolve short wheel movements, so wheel encoders remain useful. [23]
+
+The GY-NEO6MV2 board family is also listed by Robo90. [24]
+
+### NEO-7M with EEPROM, Backup Battery and Antenna
+
+Robo90 lists a **NEO-7M board** with UART communication, a 56-channel receiver, an antenna and a backup battery in the assembly. [25]
+
+**Advantages:** Configuration storage and backup power on the listed board.
+
+**Limitations:** It is also an older receiver generation; u-blox marks NEO-7M as EOL. A higher channel count alone does not establish better field accuracy than the NEO-6M option. Exact receiver configuration and antenna installation matter. [26]
+
+### NEO-M8N / GY-GPSV3 — Multi-GNSS Option
+
+Robolink lists the **GY-GPSV3 NEO-M8N board**, with a ceramic active antenna, **3–5 V board supply**, UART and NMEA/UBX protocols. Its multi-constellation capability offers a broader positioning option than the basic GPS receiver. [27]
+
+**Advantages:** Position, speed and time data; the NEO-M8 receiver family can use multiple constellations concurrently. The u-blox datasheet specifies **2.5 m autonomous horizontal accuracy under its stated CEP conditions**. [10]
+
+**Limitations:** Metre-scale accuracy remains insufficient for centimetre-scale repositioning. Supported constellation combinations and update rates depend on firmware and configuration. A 5 V board supply rating does not establish 5 V tolerance on UART pins.
+
+Robolink also lists an **NEO-M8N assembly with an HMC5883 compass**. It combines GNSS and magnetic heading interfaces and requires compass calibration away from motor interference. Its advertised sub-metre accuracy is not used as a guaranteed specification here; the manufacturer's stated accuracy conditions remain the reference. [10,28]
 
 ### Wheel Encoders
 
@@ -161,4 +230,29 @@ A board designed for a single-cell battery input cannot accept a 2S pack directl
 
 [15] STMicroelectronics, [L298 specifications and datasheet](https://www.st.com/en/motor-drivers/l298.html).
 
-Local supplier links from the original draft: [Robo90](https://www.robo90.com/arama?q=esp32), [Robolink Market](https://www.robolinkmarket.com/arama?q=esp32), [Pico W](https://www.robolinkmarket.com/raspberry-pi-pico-w) and [Pico 2 W](https://www.robolinkmarket.com/raspberry-pi-pico-2-w-header-baglantili). Current prices and stock are not asserted here.
+[16] L9110 module listings: [Robo90](https://www.robo90.com/l9110-cift-motor-surucu-karti) and [Robolink Market](https://www.robolinkmarket.com/l9110-cift-motor-surucu-karti).
+
+[17] DRV8833 module listings: [Robo90 R000496](https://www.robo90.com/drv8833-2-kanal-dc-motor-surucu) and [Robolink Market](https://www.robolinkmarket.com/drv8833-2-kanal-motor-surucu).
+
+[18] Texas Instruments, [DRV8833 specifications and datasheet](https://www.ti.com/product/DRV8833).
+
+[19] TB6612FNG module listings: [Robo90](https://www.robo90.com/tb6612fng-cift-motor-surucu) and [Robolink Market](https://www.robolinkmarket.com/motor-surucu-1a-cift-dc-tb6612fng).
+
+[20] Robolink Market, [BTS7960B module](https://www.robolinkmarket.com/bts7960b-43a-motor-surucu-karti).
+
+[21] Supplier motor-driver categories: [Robo90](https://www.robo90.com/dc-motor-suruculer) and [Robolink Market](https://www.robolinkmarket.com/motor-suruculeri).
+
+[22] Robotistan, [GY-NEO6MV2 GPS module](https://www.robotistan.com/gy-neo6mv2-gps-modulu-ucus-kontrol-sistem-gpsi).
+
+[23] u-blox, [NEO-6 series product information and lifecycle](https://www.u-blox.com/en/product/neo-6-series?page=1).
+
+[24] Robo90, [GY-NEO6MV2 GPS module](https://www.robo90.com/gy-neo6mv2-gps-modulu-ucus-kontrol-sistemi).
+
+[25] Robo90, [NEO-7M board with EEPROM, battery and antenna](https://www.robo90.com/ublox-neo-7m-gps-module-with-eeprom-with-battery-with-antenna).
+
+[26] u-blox, [NEO-7 series product information and lifecycle](https://www.u-blox.com/en/product/neo-7-series?page=1).
+
+[27] Robolink Market, [GY-GPSV3 NEO-M8N board](https://www.robolinkmarket.com/gy-gpsv3-neo-m8n-gps-modulu).
+
+[28] Robolink Market, [NEO-M8N with HMC5883 compass](https://www.robolinkmarket.com/ublox-neo-m8n-gps-modulu).
+
