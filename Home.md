@@ -7,7 +7,8 @@ Establishing reliable communication in remote, disaster-stricken, or infrastruct
 
 - [Literature and Technology Review](Literature-and-Technology-Review)
 - [Hardware Proposal](Hardware-Proposal)
-- [Cost Table](Cost-Table) -- It will be added by Wednesday 
+- [Cost Table](Cost-Table) 
+- [System Requirements](System-Requirements) 
 
 
 
