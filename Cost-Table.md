@@ -18,7 +18,11 @@ These boards require a separate LoRa transceiver and suitable antenna for the re
 
 ## LoRa Transceivers
 
-No numeric prices have been recorded here for LoRa transceivers.
+| Module | Supplier | LoRa chip / band | Displayed price | Availability evidence |
+| --- | --- | --- | --- | --- |
+| [Seeed XIAO ESP32S3 & Wio-SX1262 Kit (SKU 102010611)](https://www.e-komponent.com/esp32-transceiver-evaluation-board-102010611) | e-komponent | SX1262 / 862–930 MHz | 827.78 TL (VAT incl.) | 48 units, overseas stock; estimated shipping 03.12.2026–08.12.2026 |
+
+This kit includes an ESP32-S3 microcontroller, so it does not need a separate board from the Microcontrollers table. Its 862–930 MHz range covers 868 MHz but not 433 MHz. The product page does not list the antenna connector type, so confirm it before ordering an antenna from the Antennas table.
 
 ## Antennas
 
