@@ -18,8 +18,8 @@ Prices include VAT. Rows 1–6 checked 24.11.2026. Rows 7–11 are listing price
 | 9b | [XL6009 Ayarlanabilir DC-DC Voltaj Regülatörü Modülü (12 V boost, 3–32 V in, 5–35 V out, 4A)](https://www.direnc.net/xl6009-ayarlanabilir-dc-dc-voltaj-regulatoru-modulu) | 3 | Direnc.net | 68.97 | 206.91 | OK – in stock; set output to 12.0 V before connecting |
 | 10a | [140 Parça Jumper Kablo Seti (140-piece jumper wire set, shared by all 3)](https://www.direnc.net/fm105-jumper-kablo-set-20cm) | 1 | Direnc.net | 62.63 | 62.63 | Listed in stock |
 | 10b | [5x10 Delikli Plaket (perfboard)](https://www.direnc.net/5x10-delikli-plaket) | 3 | Direnc.net | 11.11 | 33.33 | Listed in stock |
-| 11 | [2S Li-ion/LiPo Charging Module 8.4V 2A, USB Type-C input](https://www.robolinkmarket.com/2s-li-ion-lipo-pil-sarj-modulu-84v-2a-type-c-girisli) | 1 | Robolink Market | 79.50 | 79.50 | OK – 50+ in stock |
-|  | **Subtotal (8\* not included)** |  |  |  | **8,627.54** | Shipping not included |
+| 11 | [2S Li-ion/LiPo Charging Module 8.4V 2A, USB Type-C input](https://www.robolinkmarket.com/2s-li-ion-lipo-pil-sarj-modulu-84v-2a-type-c-girisli) | 3 | Robolink Market | 79.50 | 238.50 | OK – 50+ in stock; one per car |
+|  | **Subtotal (8\* not included)** |  |  |  | **8,786.54** | Shipping not included |
 
 ### Notes
 
