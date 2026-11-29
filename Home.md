@@ -7,8 +7,8 @@ Establishing reliable communication in remote, disaster-stricken, or infrastruct
 https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Adaptive-Autonomous-Multi-Robot-LoRa-Relay-Network-for-Remote-Communication/wiki/_new
 - [Literature and Technology Review](Literature-and-Technology-Review)
 - [Hardware Proposal](Hardware-Proposal)
-- [Cost Table](Cost-Table) -- Its updated because of some hardware components which were out of stock  
-- [Order List](Order-List)
+- [Cost Table](Cost-Table) 
+- [Order List](Order-List) -- Its updated because of some hardware components which were out of stock  
 - [System Requirements](System-Requirements)
 
 
