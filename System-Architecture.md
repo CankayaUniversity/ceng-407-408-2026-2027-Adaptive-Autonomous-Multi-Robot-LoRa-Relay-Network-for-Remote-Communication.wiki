@@ -78,10 +78,10 @@ The following items are outside the scope of this document and are left to CENG 
 
 | Document | Version | Location |
 | :---- | :---: | :---- |
-| Literature Review | 1.0 | [Literature Review](http://Literature-Review) |
-| Software Requirements Specification (SRS) | 2.0 | [SRS](http://Software-Requirements-Specification) |
-| Hardware Proposal / Order List | 1.0 | [Hardware Proposal](http://Hardware-Proposal) |
-| Project Plan | 1.0 | [Project Plan](http://Project-Plan) |
+| Literature Review | 1.0 | [Literature Review](Literature-and-Technology-Review) |
+| Software Requirements Specification (SRS) | 2.0 | [SRS](System-Requirements) |
+| Hardware Proposal / Order List | 1.0 | [Hardware Proposal](Hardware-Proposal) |
+| Project Plan | 1.0 | [Project Plan](Project-Plan) |
 
 &nbsp;
 
@@ -247,7 +247,7 @@ The pin assignment shown below is a proposed configuration and has not been test
 | Heading sensor (opt.) | I2C SDA / SCL | GPIO 21 / 14&nbsp; | 3.3 V | HR-16&nbsp; |
 | Wheel encoders (opt.)&nbsp; | Left / right pulse&nbsp; | GPIO 36 / 39&nbsp; | 3.3 V&nbsp; | HR-17; input-only pins, need external pull-ups |
 | Spare&nbsp; | ADC1 input | GPIO 35 | ≤ 3.3 V&nbsp; | Reserved for the current sensor (HR-19)&nbsp; |
-
+| Obstacle sensor (opt.) | I2C (shared bus) | GPIO 21 / 14 | 3.3 V | HR-18; e.g. VL53L0X time-of-flight sensor on the heading sensor's I2C bus, so no extra pins are needed |
 &nbsp;
 
 ### 3.3 Power Budget
@@ -341,6 +341,7 @@ flowchart TB
 | Config and logging | Service | Load/save flash parameters (LittleFS/NVS, boot counter) without recompiling; write ring-buffered local CSV log | Config file, state/link/GPS/battery snapshots | Runtime config struct, local CSV log |
 | Positioning controller | Application | Run state machine (HOLD, SEARCH, RETURN, SAFE\_STOP), handle operator overrides, obstacles and battery limits | Link states, GPS, battery flags, commands | Navigation commands, emergency stop, vehicle state |
 | Web chat server | Application | Serve browser chat UI on EV1/EV3 (≥ 4 clients, last 50 messages) and track delivery status | HTTP POST messages, RX/ACK events | Chat payloads to Relay protocol, browser UI updates |
+| Telemetry / gateway | Application | EV1, RV2: build a TELEMETRY packet every `TELEMETRY_INTERVAL`. EV3: decode received telemetry, publish all vehicles' status and chat to MQTT, receive operator commands and forward them as COMMAND packets | Status snapshots, TELEMETRY frames, MQTT commands | TELEMETRY frames, MQTT messages, COMMAND frames |
 
 4.3 Task Structure (FreeRTOS)
 
@@ -379,7 +380,12 @@ Parameters below are stored in a flash configuration file (LittleFS/NVS) and loa
 | `STEP_LENGTH` | 2.0 | m | Fixed travel distance per `SEARCH` repositioning step |
 | `MAX_SEARCH_DIST` | 12 | m | Maximum cumulative search distance (6 steps; ≈ 96–108 s at typical 0.25–0.33 m/s speed \+ beacon wait, staying within the 120 s `NFR-02` target) |
 | `EV_MAX_DIST` | 20 | m | Maximum distance an end vehicle may move from its deployment position (`C-11`, `FR-31`) |
-
+| `TELEMETRY_INTERVAL` | 25 | s | Interval of LoRa TELEMETRY packets from EV1 and RV2 (airtime budget in 5.1, `NFR-06`) |
+| `ACK_TIMEOUT` | 5 | s | Wait for an end-to-end ACK before retrying (two-hop round trip ≈ 2.1 s at SF11) |
+| `MAX_RETRY` | 2 | count | Retransmissions before a message is marked not delivered (`FR-36`) |
+| `SEARCH_COOLDOWN` | 60 | s | Minimum time after a RETURN before a new SEARCH may start |
+| `BATT_LOW` | 6.8 | V | 3.4 V per cell: stop moving, static relay mode (`FR-28`) |
+| `BATT_CRITICAL` | 6.4 | V | 3.2 V per cell: motors disabled (`FR-29`) |
 ---
 
 ## 5\. Communication Design
@@ -470,27 +476,26 @@ The positioning algorithm runs in the Positioning controller (Section 4.2) insid
 ```mermaid
 flowchart LR
     START(( )) --> HOLD
-    HOLD(["HOLD<br/>stay, measure links"]) -->|"link WEAK"| SEARCH(["SEARCH<br/>step toward weaker link"])
+    HOLD(["HOLD<br/>stay, measure links"]) -->|"link WEAK<br/>or LOST"| SEARCH(["SEARCH<br/>step toward weaker<br/>or lost link"])
     SEARCH -->|"both links GOOD"| HOLD
     SEARCH -->|"max distance,<br/>no gain"| RETURN(["RETURN<br/>go to last good point"])
-    HOLD -->|"link LOST"| RETURN
     RETURN -->|"back at<br/>last good point"| HOLD
-    ANY["any state"] -.->|"battery critical<br/>or operator stop"| STOP(["SAFE_STOP<br/>motors off, keep relaying"])
+    ANY["any state"] -.->|"battery low / critical<br/>or operator stop"| STOP(["SAFE_STOP<br/>motors off, keep relaying"])
     STOP -->|"operator resume"| HOLD
 ```
 
-&nbsp;
-
 *Figure 5 – Relay positioning state machine*
 
-The vehicle starts in HOLD after boot. While in HOLD with both links GOOD and a valid GPS fix, it stores its current position as the last good point. An operator goto command is executed with the same waypoint navigation as RETURN, using the operator's coordinates as the target, and the vehicle enters HOLD on arrival. Packet forwarding, beacons and telemetry continue in every state; only the motors are controlled by the state machine.
+The vehicle starts in HOLD after boot. A neighbour that has never been heard since boot is not treated as LOST, so the vehicle stays still until both neighbours have been heard at least once (FR-25). While in HOLD with both links GOOD and a valid GPS fix, it stores its current position as the last good point. An operator goto command is executed with the same navigation as RETURN, using the operator's coordinates as the target, and the vehicle enters HOLD on arrival. If the optional obstacle sensor (HR-18) detects an object closer than 0.5 m while moving, the vehicle stops within 1 s, tries one sideways offset of `STEP_LENGTH`, and enters HOLD with an `obstacle` alert if the path is still blocked (FR-09). Packet forwarding, beacons and telemetry continue in every state; only the motors are controlled by the state machine.
+
+The `mode` field reported in telemetry (Section 5.4) maps to these states: `autonomous` for HOLD, SEARCH and RETURN; `static_relay` for SAFE_STOP entered because of low battery; `stopped` for SAFE_STOP entered by an operator stop or critical battery.
 
 | State | Behaviour | Exit Condition |
 | :---- | :---- | :---- |
-| HOLD | Motors off. Keeps measuring both links with the moving average and stores the last good point while both links are GOOD. | A link becomes WEAK → SEARCH (not within SEARCH\_COOLDOWN after a RETURN). A link becomes LOST → RETURN.&nbsp; |
-| SEARCH | Drives one STEP\_LENGTH (2 m) toward the weaker neighbour, stops and waits for a fresh beacon from each neighbour (≤ BEACON\_INTERVAL), then re-evaluates. Samples taken at the previous position are discarded.&nbsp; | Both links GOOD over a full LINK\_AVG\_WINDOW at the current position → HOLD. Cumulative distance reaches MAX\_SEARCH\_DIST (12 m, 6 steps), the opposite link drops to WEAK, or a link becomes LOST → RETURN.&nbsp; |
-| RETURN | Navigates by GPS to the last good point (arrival radius 5 m, matching the GPS accuracy).&nbsp; | Both links GOOD over a full LINK\_AVG\_WINDOW at the current position → HOLD. Cumulative distance reaches MAX\_SEARCH\_DIST (12 m, 6 steps), the opposite link drops to WEAK, or a link becomes LOST → RETURN.&nbsp; |
-| SAFE\_STOP | Motors stop within 1 s (NFR-08). The vehicle keeps relaying, beaconing and sending telemetry. Entered from any state.&nbsp; | Operator resume → HOLD. After a battery-critical stop, resume is accepted only if the pack voltage is back above the limit.&nbsp; |
+| HOLD | Motors off. Keeps measuring both links with the moving average and stores the last good point while both links are GOOD. | A link becomes WEAK or LOST → SEARCH (not within `SEARCH_COOLDOWN` after a RETURN). Battery below `BATT_LOW` or operator stop → SAFE_STOP. |
+| SEARCH | Drives one `STEP_LENGTH` (2 m) toward the weaker neighbour, or toward the lost neighbour if a link is LOST, stops and waits for a fresh beacon from each neighbour (≤ `BEACON_INTERVAL`), then re-evaluates. Samples taken at the previous position are discarded. | Both links GOOD over a full `LINK_AVG_WINDOW` at the current position → HOLD. Cumulative distance reaches `MAX_SEARCH_DIST` (12 m, 6 steps) or the opposite link drops to WEAK → RETURN. |
+| RETURN | Drives back to the last good point (arrival radius 5 m). If the search was started by a LOST link, sends a `recovery_failed` alert (FR-12). | Arrives at the last good point → HOLD. No last good point stored → HOLD and report. |
+| SAFE_STOP | Motors stop within 1 s (NFR-08); below `BATT_CRITICAL` the motor driver is disabled (FR-29). The vehicle keeps relaying, beaconing and sending telemetry. Entered from any state. | Operator resume → HOLD. After a battery stop, resume is accepted only if the pack voltage is back above `BATT_LOW`. |
 
 6.2 Thresholds
 
@@ -558,11 +563,11 @@ text
 
 | Panel Area | Content |
 | :---- | :---- |
-| Vehicle cards (×3) | Mode, state, battery voltage, GPS fix, last seen; EV3 marked offline on Last Will, EV1 / RV2 marked not reporting after 90 s (three telemetry intervals) |
+| Vehicle cards (×3) | Mode, state, battery voltage, GPS fix, last seen; EV3 marked offline on Last Will, EV1 / RV2 marked not reporting after 75 s (three telemetry intervals) |
 | Link view | RSSI / SNR of EV1–RV2 and RV2–EV3, coloured green (GOOD), yellow (WEAK) or red (LOST) |
 | Position plot | Vehicle positions from GPS, drawn without online map tiles |
 | Chat log | All messages with timestamp and delivery status |
-| Controls | Stop / Resume per vehicle, with command acknowledgement or "command not delivered" on timeout |
+| Controls | Stop / Resume / Go to (lat, lon) per vehicle, with command acknowledgement or "command not delivered" on timeout |
 | Alerts | Deployment and link-recovery alerts |
 
 **Implementation:** Node-RED dashboard on the laptop, subscribed to the local Mosquitto broker. It works without an internet connection, which is needed because the laptop is joined to EV3's Wi-Fi AP.
@@ -625,7 +630,7 @@ The options and prices come from the Hardware Proposal, Cost Table and Order Lis
 
 ### **9.1 Traceability Matrix**
 
-All functional, non-functional and hardware requirements of SRS v2 are listed below. "TBD" marks a requirement that Sections 2–7 do not yet describe.
+All functional, non-functional and hardware requirements of SRS v2 are listed below.
 
 | Req. ID | Requirement (short) | Component(s) | Section | Test ID |
 | :---: | :---- | :---- | :---: | :---: |
@@ -637,7 +642,7 @@ All functional, non-functional and hardware requirements of SRS v2 are listed be
 | FR-06 | Stop a selected vehicle with one command | Monitoring panel, Positioning controller | 6.1, 7.1 | T-09 |
 | FR-07 | Hold position when links are good | Positioning controller | 6.1 | T-04 |
 | FR-08 | Return to the best position if margins worsen | Positioning controller, Navigation | 6.1 | T-04 |
-| FR-09 | Handle a blocked path | Obstacle sensor, Positioning controller | TBD | T-24 |
+| FR-09 | Handle a blocked path | Obstacle sensor, Positioning controller | 3.2, 6.1 | T-24 |
 | FR-10 | Mark a link lost after beacon timeout | Link monitor | 6.2 | T-03 |
 | FR-11 | Search for a lost neighbour | Positioning controller | 6.1 | T-20 |
 | FR-12 | Return and report if recovery fails | Positioning controller, Telemetry / gateway | 6.1, 5.4 | T-20 |
@@ -677,7 +682,7 @@ All functional, non-functional and hardware requirements of SRS v2 are listed be
 | NFR-09 | Latency ≤ 10 s for 90 % | Relay protocol | 5 | T-06 |
 | NFR-10 | Chain connected ≥ 90 % of the time | Positioning controller | 6 | T-26 |
 | NFR-11 | Relayed range ≥ 2 × direct | LoRa chain | 2 | T-26 |
-| NFR-12 | Watchdog restart within 30 s | ESP32 firmware | TBD | T-27 |
+| NFR-12 | Watchdog restart within 30 s | Task Watchdog Timer, all firmware tasks | 4.3 | T-27 |
 | NFR-13 | Chrome and Safari support | Web chat server | 4.2 | T-11 |
 | NFR-14 | First message within 2 min | Web chat server, vehicle label | 4.2 | T-11 |
 | NFR-15 | Processing delay ≤ 100 ms | radioTask | 4.3 | T-18 |
@@ -698,7 +703,7 @@ All functional, non-functional and hardware requirements of SRS v2 are listed be
 | HR-15 | Base station laptop | Operator laptop | 2.2, 7 | T-05 |
 | HR-16 | Heading sensor (Should) | BNO055 / MPU-6050 | 3.1, 3.2 | T-19 |
 | HR-17 | Wheel encoders (Should) | Encoders | 3.1, 3.2 | T-19 |
-| HR-18 | Obstacle sensor (Should) | Obstacle sensor | TBD | T-24 |
+| HR-18 | Obstacle sensor (Should) | Obstacle sensor | 3.2 | T-24 |
 | HR-19 | Current sensor (Could) | Current sensor, GPIO 35 | 3.2 | T-19 |
 
 ### **9.2 Test List**
@@ -714,7 +719,7 @@ All functional, non-functional and hardware requirements of SRS v2 are listed be
 | T-07 | Battery runtime | Measurement | Full pack; mixed operation, then static relay after the low threshold | ≥ 60 min mixed operation and a further ≥ 30 min relaying |
 | T-08 | Base station loss | Test | Disconnect the laptop, then reconnect; power off EV1, then EV3 | Telemetry stored locally and movement unaffected; EV1 not reporting after three intervals; EV3 offline by Last Will |
 | T-09 | Operator override and safety | Test | Send Stop and Resume to each vehicle while moving, once while unreachable | Motors stop within 1 s of receiving Stop; acknowledged and logged; relaying continues; Resume restarts from current position; failure shown when no ACK; main switch cuts power; speed ≤ 0.5 m/s |
-| T-10 | End vehicle movement limit | Test | Degrade an end vehicle link, with and without GPS | Never moves beyond the configured distance (e.g. 20 m); does not move without position |
+| T-10 | End vehicle movement limit | Test | Send EV1 a goto target beyond 20 m from its deployment position, then a valid target with the GPS antenna covered | Target beyond the limit rejected; no movement without a GPS fix; vehicle never ends more than 20 m from its deployment position |
 | T-11 | Web chat access | Test, demonstration | Android Chrome and iOS Safari; 4 devices; 20 m open space; first-time user | 4 devices share one conversation with the last 50 messages; no app needed; first message sent within 2 min; AP usable at 20 m |
 | T-12 | Security and packet validation | Test, inspection | Extra radio listens and sends invalid and wrong-key packets | Payload unreadable without the key; bad packets discarded; non-default key and WPA2 in use |
 | T-13 | Duty cycle and transmit power | Analysis, test | Time-on-air calculation and 1 h of logs at maximum load | Each vehicle ≤ 360 s per hour and ≤ 500 mW e.r.p.; sending deferred when the allowance is used up |
@@ -751,8 +756,14 @@ All functional, non-functional and hardware requirements of SRS v2 are listed be
 
 ## 11\. References
 
-`[1]` Semtech, *SX1261/2 Data Sheet*, `<rev, year>`. `[2]` EBYTE, *E22-900M22S User Manual*, `<version>`. `[3]` RadioLib documentation, `<URL>`. `[4]` ETSI EN 300 220 / `<national regulation for 868 MHz SRD>`. `[5]` `<...>`
-
+1. Semtech Corporation, *SX1261/2 Long Range, Low Power, sub-GHz RF Transceiver – Data Sheet*. Available: https://www.semtech.com/products/wireless-rf/lora-connect/sx1262
+2. Semtech Corporation, *AN1200.13: LoRa Modem Designer's Guide* (time-on-air formula).
+3. Chengdu Ebyte Electronic Technology Co., *E22-900M22S User Manual*. Available: https://www.cdebyte.com
+4. J. Gromes, *RadioLib – Universal wireless communication library for embedded devices*. Available: https://jgromes.github.io/RadioLib/
+5. Espressif Systems, *ESP32 Series Datasheet* and *ESP32 Technical Reference Manual*. Available: https://www.espressif.com
+6. ETSI, *EN 300 220-2: Short Range Devices operating in the frequency range 25 MHz to 1 000 MHz*.
+7. Eclipse Foundation, *Eclipse Mosquitto MQTT Broker*. Available: https://mosquitto.org
+8. OpenJS Foundation, *Node-RED*. Available: https://nodered.org
 ---
 
 ## 12\. Revision History
