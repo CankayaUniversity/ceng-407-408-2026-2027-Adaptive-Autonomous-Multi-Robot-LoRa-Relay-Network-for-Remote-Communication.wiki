@@ -11,7 +11,7 @@ https://github.com/CankayaUniversity/ceng-407-408-2026-2027-Adaptive-Autonomous-
 - [Order List](Order-List) -- Its updated because of some hardware components which were out of stock  
 - [System Requirements](System-Requirements)
 - [System Architecture](System-Architecture)
-
+- [Project Plan](Project-Plan)
 
 
 
