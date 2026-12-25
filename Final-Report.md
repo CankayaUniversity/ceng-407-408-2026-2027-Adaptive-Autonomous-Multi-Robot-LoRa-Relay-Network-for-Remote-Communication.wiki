@@ -55,7 +55,8 @@ Reliable communication is hard to establish in areas without cellular coverage, 
 - [10\. Project Management](#10-project-management)  
 - [11\. Conclusion and Future Work](#11-conclusion-and-future-work)  
 - [References](#references)  
-- [Appendix A. Project Documents](#appendix-a-project-documents)
+- [Appendix A. Mandatory Project Report Supplement Form](#appendix-a-mandatory-project-report-supplement-form)  
+- [Appendix B. Project Documents](#appendix-b-project-documents)
  
 ---
  
@@ -211,7 +212,7 @@ The most important "Must" requirements fall into four topics.
 * **Repositioning:** The vehicle moves in short steps toward the weaker neighbour (FR-03) and holds its position when its links are good (FR-07). It makes these decisions locally, without the base station (FR-16). End vehicles stay within 20 m of their deployment position (FR-31).  
 * **Safety:** The operator can stop a vehicle with one command (FR-06), and the motors must stop within 1 s (NFR-08). Motor power is disabled at the critical battery voltage (FR-29).
  
-Telemetry display (FR-17) and the recovery time of 120 s (NFR-02) are "Should" requirements. The complete list is given in the SRS (Appendix A).
+Telemetry display (FR-17) and the recovery time of 120 s (NFR-02) are "Should" requirements. The complete list is given in the SRS (Appendix B).
  
 ### 3.3 Constraints, Standards and Safety
  
@@ -762,7 +763,7 @@ Table 17 lists the responsibility and the work of each member.
 | Mehmet Çağrı BARAN | Hardware design and assembly, power subsystem | Led the literature survey and worked on the hardware selection and Project Plan. |
 | Emre Can AYDIN | Embedded firmware, LoRa relay protocol | Worked on the architecture design, firmware structure and relay protocol. |
 | Berkin TAŞ | Relay positioning algorithm, navigation and motor control | Worked on the architecture design and the relay positioning algorithm. |
-| Furkan MUTLU | Telemetry, MQTT gateway and monitoring panel | Led the requirements gathering and worked on telemetry and monitoring. |
+| Furkan MUTLU | Telemetry, MQTT gateway and monitoring panel | Led the requirements gathering, worked on telemetry and monitoring, and prepared the early simulator. |
  
  
 ### 10.3 Budget
@@ -867,7 +868,13 @@ The final demonstration follows at the end of the spring term.
  
 ---
  
-## Appendix A. Project Documents
+## Appendix A. Mandatory Project Report Supplement Form
+ 
+The completed form is published on a separate wiki page: [Project Report Appendix](Project-Report-Appendix).
+ 
+---
+ 
+## Appendix B. Project Documents
  
 | Document | Version | Link |
 | :---- | :---: | :---- |
